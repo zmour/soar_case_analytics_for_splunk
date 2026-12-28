@@ -1,0 +1,1190 @@
+<dashboard version="2" theme="dark">
+  <label>SOAR Case Analytics &amp; Timeline for Splunk</label>
+  <description>Dashboards, incident timelines and case reports on Splunk SOAR containers, artifacts and playbook runs.</description>
+  <definition><![CDATA[
+{
+  "title": "SOAR Case Analytics & Timeline for Splunk",
+  "description": "Dashboards, incident timelines and case reports on Splunk SOAR containers, artifacts and playbook runs.",
+  "dataSources": {
+    "ds_9": {
+      "type": "ds.search",
+      "options": {
+        "query": "search `soar_containers` | `soar_latest` | where status!=\"closed\" | stats dc(id)",
+        "queryParameters": {
+          "earliest": "$tr.earliest$",
+          "latest": "$tr.latest$"
+        }
+      },
+      "name": "ds_9"
+    },
+    "ds_13": {
+      "type": "ds.search",
+      "options": {
+        "query": "search `soar_containers` | timechart span=1h dc(id)",
+        "queryParameters": {
+          "earliest": "$tr.earliest$",
+          "latest": "$tr.latest$"
+        }
+      },
+      "name": "ds_13"
+    },
+    "ds_17": {
+      "type": "ds.search",
+      "options": {
+        "query": "search `soar_containers` | `soar_latest` | where status!=\"closed\" AND (severity=\"high\" OR severity=\"critical\") | stats dc(id)",
+        "queryParameters": {
+          "earliest": "$tr.earliest$",
+          "latest": "$tr.latest$"
+        }
+      },
+      "name": "ds_17"
+    },
+    "ds_21": {
+      "type": "ds.search",
+      "options": {
+        "query": "search `soar_containers` | `soar_latest` | where status=\"closed\" | eval h=(strptime(close_time,\"%Y-%m-%dT%H:%M:%S\")-strptime(create_time,\"%Y-%m-%dT%H:%M:%S\"))/3600 | stats median(h) as h | eval h=round(h,1)",
+        "queryParameters": {
+          "earliest": "$tr.earliest$",
+          "latest": "$tr.latest$"
+        }
+      },
+      "name": "ds_21"
+    },
+    "ds_25": {
+      "type": "ds.search",
+      "options": {
+        "query": "search `soar_artifacts` | timechart span=1h count",
+        "queryParameters": {
+          "earliest": "$tr.earliest$",
+          "latest": "$tr.latest$"
+        }
+      },
+      "name": "ds_25"
+    },
+    "ds_29": {
+      "type": "ds.search",
+      "options": {
+        "query": "search `soar_runs` (status=failed OR status=\"failed\") | timechart span=1h count",
+        "queryParameters": {
+          "earliest": "$tr.earliest$",
+          "latest": "$tr.latest$"
+        }
+      },
+      "name": "ds_29"
+    },
+    "ds_31": {
+      "type": "ds.search",
+      "options": {
+        "query": "search `soar_containers` | `soar_latest` | eval age_h=(now()-_time)/3600, sla_breach=if(status!=\"closed\" AND (severity=\"high\" OR severity=\"critical\") AND age_h>24,1,0)\n| stats count as w max(sla_breach) as b by owner label severity\n| sort - w | head 200\n| eval flag=if(b>0,1,0)\n| eval link=mvappend(owner.\"~~\".label.\"~~\".w.\"~~1~~2~~0\", label.\"~~\".severity.\"~~\".w.\"~~2~~3~~\".flag)\n| mvexpand link | eval p=split(link,\"~~\")\n| eval source=mvindex(p,0), target=mvindex(p,1), weight=tonumber(mvindex(p,2)), source_tier=mvindex(p,3), target_tier=mvindex(p,4), flag=tonumber(mvindex(p,5))\n| stats sum(weight) as weight max(flag) as flag by source target source_tier target_tier\n| eval source_icon=case(source_tier=\"1\", \"user\", source_tier=\"2\", \"tag\", source_tier=\"3\", \"alert\", true(), \"layers\"), target_icon=case(target_tier=\"1\", \"user\", target_tier=\"2\", \"tag\", target_tier=\"3\", \"alert\", true(), \"layers\")\n| eval source_tier=case(source_tier=\"1\", \"1 Owners\", source_tier=\"2\", \"2 Labels\", source_tier=\"3\", \"3 Severity\", true(), source_tier), target_tier=case(target_tier=\"1\", \"1 Owners\", target_tier=\"2\", \"2 Labels\", target_tier=\"3\", \"3 Severity\", true(), target_tier)",
+        "queryParameters": {
+          "earliest": "$tr.earliest$",
+          "latest": "$tr.latest$"
+        }
+      },
+      "name": "ds_31"
+    },
+    "ds_33": {
+      "type": "ds.search",
+      "options": {
+        "query": "search `soar_containers` | `soar_latest`\n| stats dc(id) as value by label status\n| rename label as source, status as target\n| where isnotnull(source) AND isnotnull(target)\n| sort - value | head 60",
+        "queryParameters": {
+          "earliest": "$tr.earliest$",
+          "latest": "$tr.latest$"
+        }
+      },
+      "name": "ds_33"
+    },
+    "ds_35": {
+      "type": "ds.search",
+      "options": {
+        "query": "search `soar_containers` | `soar_latest` | timechart dc(id) by severity",
+        "queryParameters": {
+          "earliest": "$tr.earliest$",
+          "latest": "$tr.latest$"
+        }
+      },
+      "name": "ds_35"
+    },
+    "ds_37": {
+      "type": "ds.search",
+      "options": {
+        "query": "search `soar_containers` | `soar_latest` | stats dc(id) as containers by label | sort - containers | head 10",
+        "queryParameters": {
+          "earliest": "$tr.earliest$",
+          "latest": "$tr.latest$"
+        }
+      },
+      "name": "ds_37"
+    },
+    "ds_39": {
+      "type": "ds.search",
+      "options": {
+        "query": "search `soar_containers` | `soar_latest` | where status!=\"closed\" | eval age_h=round((now()-_time)/3600,1) | table id name label severity status owner age_h | sort - age_h | search \"$node$\"",
+        "queryParameters": {
+          "earliest": "$tr.earliest$",
+          "latest": "$tr.latest$"
+        }
+      },
+      "name": "ds_39"
+    }
+  },
+  "visualizations": {
+    "viz_2": {
+      "type": "splunk.rectangle",
+      "options": {
+        "fillColor": "#171A20",
+        "strokeColor": "#0EA5E9",
+        "strokeOpacity": 0.6,
+        "rx": 10
+      }
+    },
+    "viz_3": {
+      "type": "splunk.image",
+      "options": {
+        "src": "/static/app/soar_case_analytics_for_splunk/icons/app.png",
+        "preserveAspectRatio": true
+      }
+    },
+    "viz_4": {
+      "type": "splunk.markdown",
+      "options": {
+        "markdown": "## SOAR Case Analytics & Timeline for Splunk\nDashboards, incident timelines and case reports on Splunk SOAR containers, artifacts and playbook runs.",
+        "fontColor": "#E6E9EE",
+        "fontSize": "large"
+      }
+    },
+    "viz_5": {
+      "type": "splunk.markdown",
+      "options": {
+        "markdown": "**Live view** of SOAR cases\n\nData: Splunk App for SOAR",
+        "fontColor": "#9AA3AF"
+      }
+    },
+    "viz_6": {
+      "type": "splunk.rectangle",
+      "options": {
+        "fillColor": "#171A20",
+        "strokeColor": "#2A2F38",
+        "rx": 10
+      }
+    },
+    "viz_7": {
+      "type": "splunk.image",
+      "options": {
+        "src": "/static/app/soar_case_analytics_for_splunk/icons/inbox.svg"
+      }
+    },
+    "viz_8": {
+      "type": "splunk.singlevalue",
+      "title": "Open containers",
+      "dataSources": {
+        "primary": "ds_9"
+      },
+      "options": {
+        "backgroundColor": "transparent",
+        "majorColor": "#E6E9EE",
+        "unit": "",
+        "sparklineDisplay": "below",
+        "trendDisplay": "absolute",
+        "trendColor": "> trendValue | rangeValue(trendColors)",
+        "sparklineStrokeColor": "#0EA5E9"
+      },
+      "context": {
+        "trendColors": [
+          {
+            "to": 0,
+            "value": "#53A051"
+          },
+          {
+            "from": 0,
+            "value": "#DC4E41"
+          }
+        ]
+      }
+    },
+    "viz_10": {
+      "type": "splunk.rectangle",
+      "options": {
+        "fillColor": "#171A20",
+        "strokeColor": "#2A2F38",
+        "rx": 10
+      }
+    },
+    "viz_11": {
+      "type": "splunk.image",
+      "options": {
+        "src": "/static/app/soar_case_analytics_for_splunk/icons/zap.svg"
+      }
+    },
+    "viz_12": {
+      "type": "splunk.singlevalue",
+      "title": "New cases",
+      "dataSources": {
+        "primary": "ds_13"
+      },
+      "options": {
+        "backgroundColor": "transparent",
+        "majorColor": "#E6E9EE",
+        "unit": "",
+        "sparklineDisplay": "below",
+        "trendDisplay": "absolute",
+        "trendColor": "> trendValue | rangeValue(trendColors)",
+        "sparklineStrokeColor": "#0EA5E9"
+      },
+      "context": {
+        "trendColors": [
+          {
+            "to": 0,
+            "value": "#53A051"
+          },
+          {
+            "from": 0,
+            "value": "#DC4E41"
+          }
+        ]
+      }
+    },
+    "viz_14": {
+      "type": "splunk.rectangle",
+      "options": {
+        "fillColor": "#171A20",
+        "strokeColor": "#2A2F38",
+        "rx": 10
+      }
+    },
+    "viz_15": {
+      "type": "splunk.image",
+      "options": {
+        "src": "/static/app/soar_case_analytics_for_splunk/icons/alert.svg"
+      }
+    },
+    "viz_16": {
+      "type": "splunk.singlevalue",
+      "title": "Critical open",
+      "dataSources": {
+        "primary": "ds_17"
+      },
+      "options": {
+        "backgroundColor": "transparent",
+        "majorColor": "#E6E9EE",
+        "unit": "",
+        "sparklineDisplay": "below",
+        "trendDisplay": "absolute",
+        "trendColor": "> trendValue | rangeValue(trendColors)",
+        "sparklineStrokeColor": "#0EA5E9"
+      },
+      "context": {
+        "trendColors": [
+          {
+            "to": 0,
+            "value": "#53A051"
+          },
+          {
+            "from": 0,
+            "value": "#DC4E41"
+          }
+        ]
+      }
+    },
+    "viz_18": {
+      "type": "splunk.rectangle",
+      "options": {
+        "fillColor": "#171A20",
+        "strokeColor": "#2A2F38",
+        "rx": 10
+      }
+    },
+    "viz_19": {
+      "type": "splunk.image",
+      "options": {
+        "src": "/static/app/soar_case_analytics_for_splunk/icons/clock.svg"
+      }
+    },
+    "viz_20": {
+      "type": "splunk.singlevalue",
+      "title": "Median close time",
+      "dataSources": {
+        "primary": "ds_21"
+      },
+      "options": {
+        "backgroundColor": "transparent",
+        "majorColor": "#E6E9EE",
+        "unit": "h",
+        "sparklineDisplay": "below",
+        "trendDisplay": "absolute",
+        "trendColor": "> trendValue | rangeValue(trendColors)",
+        "sparklineStrokeColor": "#0EA5E9"
+      },
+      "context": {
+        "trendColors": [
+          {
+            "to": 0,
+            "value": "#53A051"
+          },
+          {
+            "from": 0,
+            "value": "#DC4E41"
+          }
+        ]
+      }
+    },
+    "viz_22": {
+      "type": "splunk.rectangle",
+      "options": {
+        "fillColor": "#171A20",
+        "strokeColor": "#2A2F38",
+        "rx": 10
+      }
+    },
+    "viz_23": {
+      "type": "splunk.image",
+      "options": {
+        "src": "/static/app/soar_case_analytics_for_splunk/icons/layers.svg"
+      }
+    },
+    "viz_24": {
+      "type": "splunk.singlevalue",
+      "title": "Artifacts",
+      "dataSources": {
+        "primary": "ds_25"
+      },
+      "options": {
+        "backgroundColor": "transparent",
+        "majorColor": "#E6E9EE",
+        "unit": "",
+        "sparklineDisplay": "below",
+        "trendDisplay": "absolute",
+        "trendColor": "> trendValue | rangeValue(trendColors)",
+        "sparklineStrokeColor": "#0EA5E9"
+      },
+      "context": {
+        "trendColors": [
+          {
+            "to": 0,
+            "value": "#DC4E41"
+          },
+          {
+            "from": 0,
+            "value": "#53A051"
+          }
+        ]
+      }
+    },
+    "viz_26": {
+      "type": "splunk.rectangle",
+      "options": {
+        "fillColor": "#171A20",
+        "strokeColor": "#2A2F38",
+        "rx": 10
+      }
+    },
+    "viz_27": {
+      "type": "splunk.image",
+      "options": {
+        "src": "/static/app/soar_case_analytics_for_splunk/icons/alert.svg"
+      }
+    },
+    "viz_28": {
+      "type": "splunk.singlevalue",
+      "title": "Failed runs",
+      "dataSources": {
+        "primary": "ds_29"
+      },
+      "options": {
+        "backgroundColor": "transparent",
+        "majorColor": "#E6E9EE",
+        "unit": "",
+        "sparklineDisplay": "below",
+        "trendDisplay": "absolute",
+        "trendColor": "> trendValue | rangeValue(trendColors)",
+        "sparklineStrokeColor": "#0EA5E9"
+      },
+      "context": {
+        "trendColors": [
+          {
+            "to": 0,
+            "value": "#53A051"
+          },
+          {
+            "from": 0,
+            "value": "#DC4E41"
+          }
+        ]
+      }
+    },
+    "viz_30": {
+      "type": "soar_case_analytics_for_splunk.flowmap",
+      "title": "Owners → labels → severity (red: open high/critical older than 24h)",
+      "options": {
+        "backgroundColor": "#171A20"
+      },
+      "dataSources": {
+        "primary": "ds_31"
+      },
+      "eventHandlers": [
+        {
+          "type": "drilldown.setToken",
+          "options": {
+            "tokens": [
+              {
+                "token": "node",
+                "key": "row.source.value"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "viz_32": {
+      "type": "splunk.sankey",
+      "title": "Label → status",
+      "options": {
+        "backgroundColor": "#171A20",
+        "linkColor": "#0EA5E9"
+      },
+      "dataSources": {
+        "primary": "ds_33"
+      }
+    },
+    "viz_34": {
+      "type": "splunk.column",
+      "title": "New containers by severity",
+      "options": {
+        "backgroundColor": "#171A20",
+        "stackMode": "stacked",
+        "seriesColorsByField": {
+          "critical": "#DC4E41",
+          "high": "#F1813F",
+          "medium": "#F8BE34",
+          "low": "#53A051",
+          "info": "#006D9C",
+          "informational": "#006D9C"
+        },
+        "legendDisplay": "bottom"
+      },
+      "dataSources": {
+        "primary": "ds_35"
+      }
+    },
+    "viz_36": {
+      "type": "splunk.bar",
+      "title": "Top labels",
+      "options": {
+        "backgroundColor": "#171A20",
+        "seriesColors": [
+          "#0EA5E9",
+          "#7AA2FF",
+          "#2DD4BF",
+          "#F59E0B",
+          "#F472B6",
+          "#A3E635",
+          "#FB923C",
+          "#A78BFA",
+          "#22D3EE"
+        ],
+        "legendDisplay": "bottom"
+      },
+      "dataSources": {
+        "primary": "ds_37"
+      }
+    },
+    "viz_38": {
+      "type": "splunk.table",
+      "title": "Open containers (click a node in the map to filter)",
+      "options": {
+        "backgroundColor": "#171A20",
+        "count": 12,
+        "tableFormat": {
+          "rowBackgroundColors": "> table | seriesByIndex(0) | pick(tableAltRowBackgroundColorsByBackgroundColor)",
+          "headerBackgroundColor": "> backgroundColor | setColorChannel(tableHeaderBackgroundColorConfig)"
+        },
+        "columnFormat": {
+          "severity": {
+            "rowBackgroundColors": "> table | seriesByName(\"severity\") | matchValue(sevMap)"
+          },
+          "urgency": {
+            "rowBackgroundColors": "> table | seriesByName(\"urgency\") | matchValue(sevMap)"
+          },
+          "status": {
+            "rowBackgroundColors": "> table | seriesByName(\"status\") | matchValue(sevMap)"
+          },
+          "result": {
+            "rowBackgroundColors": "> table | seriesByName(\"result\") | matchValue(sevMap)"
+          }
+        }
+      },
+      "dataSources": {
+        "primary": "ds_39"
+      },
+      "context": {
+        "sevMap": [
+          {
+            "match": "critical",
+            "value": "#DC4E41"
+          },
+          {
+            "match": "high",
+            "value": "#F1813F"
+          },
+          {
+            "match": "medium",
+            "value": "#F8BE34"
+          },
+          {
+            "match": "low",
+            "value": "#53A051"
+          },
+          {
+            "match": "info",
+            "value": "#006D9C"
+          },
+          {
+            "match": "informational",
+            "value": "#006D9C"
+          },
+          {
+            "match": "ok",
+            "value": "#53A051"
+          },
+          {
+            "match": "violation",
+            "value": "#DC4E41"
+          },
+          {
+            "match": "dry run",
+            "value": "#006D9C"
+          },
+          {
+            "match": "applied",
+            "value": "#53A051"
+          },
+          {
+            "match": "error",
+            "value": "#DC4E41"
+          }
+        ]
+      }
+    },
+    "viz_40": {
+      "type": "splunk.markdown",
+      "title": "How it works",
+      "options": {
+        "backgroundColor": "#171A20",
+        "markdown": "1. **Collect**: the Splunk App for SOAR sends containers, artifacts, notes and runs to Splunk.\n2. **Correlate**: the app rebuilds each case from these events (no SOAR API call).\n3. **Report**: open *Case timeline* for one incident, or schedule the *Weekly case report*.",
+        "fontColor": "#E6E9EE"
+      }
+    },
+    "tab_0_bg": {
+      "type": "splunk.rectangle",
+      "options": {
+        "fillColor": "#0EA5E9",
+        "fillOpacity": 0.95,
+        "strokeColor": "#0EA5E9",
+        "rx": 8
+      },
+      "eventHandlers": [
+        {
+          "type": "drilldown.customUrl",
+          "options": {
+            "url": "/app/soar_case_analytics_for_splunk/overview",
+            "newTab": false
+          }
+        }
+      ]
+    },
+    "tab_0_icon": {
+      "type": "splunk.image",
+      "options": {
+        "src": "/static/app/soar_case_analytics_for_splunk/icons/home_on.svg"
+      },
+      "eventHandlers": [
+        {
+          "type": "drilldown.customUrl",
+          "options": {
+            "url": "/app/soar_case_analytics_for_splunk/overview",
+            "newTab": false
+          }
+        }
+      ]
+    },
+    "tab_0_label": {
+      "type": "splunk.markdown",
+      "options": {
+        "markdown": "[**Overview**](/app/soar_case_analytics_for_splunk/overview)",
+        "fontColor": "#FFFFFF",
+        "fontSize": "small"
+      }
+    },
+    "tab_1_bg": {
+      "type": "splunk.rectangle",
+      "options": {
+        "fillColor": "#171A20",
+        "fillOpacity": 1,
+        "strokeColor": "#2A2F38",
+        "rx": 8
+      },
+      "eventHandlers": [
+        {
+          "type": "drilldown.customUrl",
+          "options": {
+            "url": "/app/soar_case_analytics_for_splunk/case_timeline",
+            "newTab": false
+          }
+        }
+      ]
+    },
+    "tab_1_icon": {
+      "type": "splunk.image",
+      "options": {
+        "src": "/static/app/soar_case_analytics_for_splunk/icons/clock.svg"
+      },
+      "eventHandlers": [
+        {
+          "type": "drilldown.customUrl",
+          "options": {
+            "url": "/app/soar_case_analytics_for_splunk/case_timeline",
+            "newTab": false
+          }
+        }
+      ]
+    },
+    "tab_1_label": {
+      "type": "splunk.markdown",
+      "options": {
+        "markdown": "[**Case timeline**](/app/soar_case_analytics_for_splunk/case_timeline)",
+        "fontColor": "#C9CED6",
+        "fontSize": "small"
+      }
+    },
+    "tab_2_bg": {
+      "type": "splunk.rectangle",
+      "options": {
+        "fillColor": "#171A20",
+        "fillOpacity": 1,
+        "strokeColor": "#2A2F38",
+        "rx": 8
+      },
+      "eventHandlers": [
+        {
+          "type": "drilldown.customUrl",
+          "options": {
+            "url": "/app/soar_case_analytics_for_splunk/case_reports",
+            "newTab": false
+          }
+        }
+      ]
+    },
+    "tab_2_icon": {
+      "type": "splunk.image",
+      "options": {
+        "src": "/static/app/soar_case_analytics_for_splunk/icons/doc.svg"
+      },
+      "eventHandlers": [
+        {
+          "type": "drilldown.customUrl",
+          "options": {
+            "url": "/app/soar_case_analytics_for_splunk/case_reports",
+            "newTab": false
+          }
+        }
+      ]
+    },
+    "tab_2_label": {
+      "type": "splunk.markdown",
+      "options": {
+        "markdown": "[**Case reports**](/app/soar_case_analytics_for_splunk/case_reports)",
+        "fontColor": "#C9CED6",
+        "fontSize": "small"
+      }
+    },
+    "tab_3_bg": {
+      "type": "splunk.rectangle",
+      "options": {
+        "fillColor": "#171A20",
+        "fillOpacity": 1,
+        "strokeColor": "#2A2F38",
+        "rx": 8
+      },
+      "eventHandlers": [
+        {
+          "type": "drilldown.customUrl",
+          "options": {
+            "url": "/app/soar_case_analytics_for_splunk/guide",
+            "newTab": false
+          }
+        }
+      ]
+    },
+    "tab_3_icon": {
+      "type": "splunk.image",
+      "options": {
+        "src": "/static/app/soar_case_analytics_for_splunk/icons/book.svg"
+      },
+      "eventHandlers": [
+        {
+          "type": "drilldown.customUrl",
+          "options": {
+            "url": "/app/soar_case_analytics_for_splunk/guide",
+            "newTab": false
+          }
+        }
+      ]
+    },
+    "tab_3_label": {
+      "type": "splunk.markdown",
+      "options": {
+        "markdown": "[**Guide**](/app/soar_case_analytics_for_splunk/guide)",
+        "fontColor": "#C9CED6",
+        "fontSize": "small"
+      }
+    }
+  },
+  "inputs": {
+    "input_1": {
+      "type": "input.timerange",
+      "title": "Time range",
+      "options": {
+        "token": "tr",
+        "defaultValue": "-24h@h,now"
+      }
+    }
+  },
+  "defaults": {
+    "dataSources": {
+      "ds.search": {
+        "options": {
+          "queryParameters": {}
+        }
+      }
+    },
+    "tokens": {
+      "default": {
+        "node": {
+          "value": "*"
+        }
+      }
+    }
+  },
+  "layout": {
+    "type": "absolute",
+    "globalInputs": [
+      "input_1"
+    ],
+    "structure": [
+      {
+        "item": "tab_0_bg",
+        "type": "block",
+        "position": {
+          "x": 10,
+          "y": 0,
+          "w": 200,
+          "h": 44
+        }
+      },
+      {
+        "item": "tab_0_icon",
+        "type": "block",
+        "position": {
+          "x": 22,
+          "y": 10,
+          "w": 24,
+          "h": 24
+        }
+      },
+      {
+        "item": "tab_0_label",
+        "type": "block",
+        "position": {
+          "x": 52,
+          "y": 9,
+          "w": 152,
+          "h": 30
+        }
+      },
+      {
+        "item": "tab_1_bg",
+        "type": "block",
+        "position": {
+          "x": 218,
+          "y": 0,
+          "w": 200,
+          "h": 44
+        }
+      },
+      {
+        "item": "tab_1_icon",
+        "type": "block",
+        "position": {
+          "x": 230,
+          "y": 10,
+          "w": 24,
+          "h": 24
+        }
+      },
+      {
+        "item": "tab_1_label",
+        "type": "block",
+        "position": {
+          "x": 260,
+          "y": 9,
+          "w": 152,
+          "h": 30
+        }
+      },
+      {
+        "item": "tab_2_bg",
+        "type": "block",
+        "position": {
+          "x": 426,
+          "y": 0,
+          "w": 200,
+          "h": 44
+        }
+      },
+      {
+        "item": "tab_2_icon",
+        "type": "block",
+        "position": {
+          "x": 438,
+          "y": 10,
+          "w": 24,
+          "h": 24
+        }
+      },
+      {
+        "item": "tab_2_label",
+        "type": "block",
+        "position": {
+          "x": 468,
+          "y": 9,
+          "w": 152,
+          "h": 30
+        }
+      },
+      {
+        "item": "tab_3_bg",
+        "type": "block",
+        "position": {
+          "x": 634,
+          "y": 0,
+          "w": 200,
+          "h": 44
+        }
+      },
+      {
+        "item": "tab_3_icon",
+        "type": "block",
+        "position": {
+          "x": 646,
+          "y": 10,
+          "w": 24,
+          "h": 24
+        }
+      },
+      {
+        "item": "tab_3_label",
+        "type": "block",
+        "position": {
+          "x": 676,
+          "y": 9,
+          "w": 152,
+          "h": 30
+        }
+      },
+      {
+        "item": "viz_2",
+        "type": "block",
+        "position": {
+          "x": 10,
+          "y": 56,
+          "w": 1420,
+          "h": 104
+        }
+      },
+      {
+        "item": "viz_3",
+        "type": "block",
+        "position": {
+          "x": 26,
+          "y": 72,
+          "w": 72,
+          "h": 72
+        }
+      },
+      {
+        "item": "viz_4",
+        "type": "block",
+        "position": {
+          "x": 112,
+          "y": 68,
+          "w": 980,
+          "h": 84
+        }
+      },
+      {
+        "item": "viz_5",
+        "type": "block",
+        "position": {
+          "x": 1100,
+          "y": 72,
+          "w": 320,
+          "h": 76
+        }
+      },
+      {
+        "item": "viz_6",
+        "type": "block",
+        "position": {
+          "x": 10,
+          "y": 174,
+          "w": 226,
+          "h": 128
+        }
+      },
+      {
+        "item": "viz_7",
+        "type": "block",
+        "position": {
+          "x": 22,
+          "y": 186,
+          "w": 24,
+          "h": 24
+        }
+      },
+      {
+        "item": "viz_8",
+        "type": "block",
+        "position": {
+          "x": 50,
+          "y": 178,
+          "w": 180,
+          "h": 120
+        }
+      },
+      {
+        "item": "viz_10",
+        "type": "block",
+        "position": {
+          "x": 248,
+          "y": 174,
+          "w": 226,
+          "h": 128
+        }
+      },
+      {
+        "item": "viz_11",
+        "type": "block",
+        "position": {
+          "x": 260,
+          "y": 186,
+          "w": 24,
+          "h": 24
+        }
+      },
+      {
+        "item": "viz_12",
+        "type": "block",
+        "position": {
+          "x": 288,
+          "y": 178,
+          "w": 180,
+          "h": 120
+        }
+      },
+      {
+        "item": "viz_14",
+        "type": "block",
+        "position": {
+          "x": 486,
+          "y": 174,
+          "w": 226,
+          "h": 128
+        }
+      },
+      {
+        "item": "viz_15",
+        "type": "block",
+        "position": {
+          "x": 498,
+          "y": 186,
+          "w": 24,
+          "h": 24
+        }
+      },
+      {
+        "item": "viz_16",
+        "type": "block",
+        "position": {
+          "x": 526,
+          "y": 178,
+          "w": 180,
+          "h": 120
+        }
+      },
+      {
+        "item": "viz_18",
+        "type": "block",
+        "position": {
+          "x": 724,
+          "y": 174,
+          "w": 226,
+          "h": 128
+        }
+      },
+      {
+        "item": "viz_19",
+        "type": "block",
+        "position": {
+          "x": 736,
+          "y": 186,
+          "w": 24,
+          "h": 24
+        }
+      },
+      {
+        "item": "viz_20",
+        "type": "block",
+        "position": {
+          "x": 764,
+          "y": 178,
+          "w": 180,
+          "h": 120
+        }
+      },
+      {
+        "item": "viz_22",
+        "type": "block",
+        "position": {
+          "x": 962,
+          "y": 174,
+          "w": 226,
+          "h": 128
+        }
+      },
+      {
+        "item": "viz_23",
+        "type": "block",
+        "position": {
+          "x": 974,
+          "y": 186,
+          "w": 24,
+          "h": 24
+        }
+      },
+      {
+        "item": "viz_24",
+        "type": "block",
+        "position": {
+          "x": 1002,
+          "y": 178,
+          "w": 180,
+          "h": 120
+        }
+      },
+      {
+        "item": "viz_26",
+        "type": "block",
+        "position": {
+          "x": 1200,
+          "y": 174,
+          "w": 226,
+          "h": 128
+        }
+      },
+      {
+        "item": "viz_27",
+        "type": "block",
+        "position": {
+          "x": 1212,
+          "y": 186,
+          "w": 24,
+          "h": 24
+        }
+      },
+      {
+        "item": "viz_28",
+        "type": "block",
+        "position": {
+          "x": 1240,
+          "y": 178,
+          "w": 180,
+          "h": 120
+        }
+      },
+      {
+        "item": "viz_30",
+        "type": "block",
+        "position": {
+          "x": 10,
+          "y": 316,
+          "w": 942,
+          "h": 460
+        }
+      },
+      {
+        "item": "viz_32",
+        "type": "block",
+        "position": {
+          "x": 964,
+          "y": 316,
+          "w": 465,
+          "h": 460
+        }
+      },
+      {
+        "item": "viz_34",
+        "type": "block",
+        "position": {
+          "x": 10,
+          "y": 790,
+          "w": 823,
+          "h": 300
+        }
+      },
+      {
+        "item": "viz_36",
+        "type": "block",
+        "position": {
+          "x": 845,
+          "y": 790,
+          "w": 584,
+          "h": 300
+        }
+      },
+      {
+        "item": "viz_38",
+        "type": "block",
+        "position": {
+          "x": 10,
+          "y": 1104,
+          "w": 1420,
+          "h": 380
+        }
+      },
+      {
+        "item": "viz_40",
+        "type": "block",
+        "position": {
+          "x": 10,
+          "y": 1498,
+          "w": 1420,
+          "h": 190
+        }
+      }
+    ],
+    "options": {
+      "width": 1440,
+      "height": 1722,
+      "display": "auto-scale",
+      "backgroundColor": "#0E1014",
+      "backgroundImage": {
+        "src": "/static/app/soar_case_analytics_for_splunk/bg.svg",
+        "sizeType": "cover"
+      },
+      "submitButton": false
+    }
+  }
+}
+]]></definition>
+  <meta type="hiddenElements"><![CDATA[{"hideEdit": false, "hideOpenInSearch": false, "hideExport": false}]]></meta>
+</dashboard>

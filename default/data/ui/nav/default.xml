@@ -1,0 +1,7 @@
+<nav search_view="search" color="#0EA5E9">
+  <view name="overview" default="true" />
+  <view name="case_timeline" />
+  <view name="case_reports" />
+  <view name="guide" />
+  <view name="search" />
+</nav>
